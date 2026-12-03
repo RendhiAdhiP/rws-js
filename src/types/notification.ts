@@ -58,29 +58,45 @@ export interface NotificationItem {
   message: string
   is_read: boolean
   link: string
+  link_mobile: string
   delivered_at: string
+  template_notification_id: number | null
+  status: string | null
+  /** Daftar URL gambar, array kosong jika tidak ada */
+  thumbnail: string[]
+  is_urgent: boolean
+  /** Hanya ada di notification:list. null = hanya tampil di tab "semua" */
+  channel?: string | null
+}
+
+export interface NotificationChannel {
+  /** "semua" atau sub-channel platform (desain, pesanan, informasi, verifikasi, pengerjaan, revisi, pembayaran, pelunasan) */
+  channel: string
+  total_notif: number
+  total_unread: number
+}
+
+export interface NotificationDateGroup {
+  /** "Hari Ini", "Kemarin", "Sabtu, 2 November", "Sabtu, 2 November 2025" */
+  label: string
+  data: NotificationItem[]
 }
 
 export interface NotificationPlatform {
   platform: string
-  total_notif: number
-  total_unread: number
   icon: string
-  data: NotificationItem[]
-}
-
-export interface NotificationChannel {
-  channel: string
+  /** contoh: "terbaru 21.00", "terbaru 2 nov", "terbaru 2 nov 2025"; null jika belum ada notif */
+  latest_label: string | null
   total_notif: number
   total_unread: number
-  data: NotificationItem[]
+  channels: NotificationChannel[]
+  data: NotificationDateGroup[]
 }
 
 export interface NotificationListData {
   total_notif: number
   total_unread: number
-  notification_platforms: NotificationPlatform[]
-  notification_channels: NotificationChannel[]
+  data: NotificationPlatform[]
 }
 
 export interface ChatMeta {
