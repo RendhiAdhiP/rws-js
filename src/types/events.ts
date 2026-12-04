@@ -1,4 +1,4 @@
-import type { NotificationItem, NotificationListData, ChatRoom, RWSPayload } from "./notification"
+import type { NotificationItem, NotificationListData, NotificationChannelPage, ChatRoom, RWSPayload } from "./notification"
 
 export type RWSEventMap = {
   connect: () => void
@@ -8,6 +8,7 @@ export type RWSEventMap = {
   notification: (notification: RWSPayload<NotificationItem>) => void
   chat_updated: (chat: ChatRoom) => void
   notification_list: (data: NotificationListData) => void
+  notification_channel: (data: NotificationChannelPage) => void
   chat_resolve: (chat: ChatRoom) => void
   room_join_error: (error: { code: string; message: string }) => void
   room_leave_error: (error: { code: string; message: string }) => void

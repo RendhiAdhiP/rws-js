@@ -325,6 +325,9 @@ class RWSClient {
             case "notification:list":
               this.eventHandler.emit("notification_list", payload.data);
               break;
+            case "notification:channel":
+              this.eventHandler.emit("notification_channel", payload.data);
+              break;
             case "chat:resolve":
               this.eventHandler.emit("chat_resolve", payload.data);
               break;
@@ -411,14 +414,32 @@ class RWSClient {
   off(event, listener) {
     this.eventHandler.off(event, listener);
   }
-  getNotifications(channels, userUniqueCode) {
+  getNotifications(channels, userUniqueCode, limit) {
     const data = {
       channels,
       origin: this.authManager.getOrigin(),
       user_unique_code: userUniqueCode,
-      private: `${this.authManager.getOrigin()}:all:${userUniqueCode}`
+      private: `${this.authManager.getOrigin()}:all:${userUniqueCode}`,
+      ...limit ? { limit } : {}
     };
     return this.request("notification:list", data);
+  }
+  /**
+   * Ambil data satu tab (platform + channel) dengan pagination.
+   * platform = NotificationPlatform.destination, channel = NotificationChannel.channel
+   */
+  getNotificationsByChannel(options) {
+    const data = {
+      channels: options.channels,
+      origin: this.authManager.getOrigin(),
+      user_unique_code: options.userUniqueCode,
+      private: `${this.authManager.getOrigin()}:all:${options.userUniqueCode}`,
+      platform: options.platform,
+      channel: options.channel,
+      page: options.page ?? 1,
+      ...options.limit ? { limit: options.limit } : {}
+    };
+    return this.request("notification:channel", data);
   }
   resolveChat(req) {
     return this.request("chat:resolve", req);

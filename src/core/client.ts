@@ -3,12 +3,15 @@ import type {
   RWSConfig,
   ConnectionState,
   NotificationListData,
+  NotificationChannelPage,
   NotificationItem,
   ChatRoom,
   ChatResolveRequest,
   ChatSendRequest,
   ChatDeleteRequest,
   GetNotificationsRequest,
+  GetNotificationChannelRequest,
+  GetNotificationChannelOptions,
   MarkReadRequest,
   MarkAllReadRequest,
   MarkDeleteRequest,
@@ -239,6 +242,9 @@ export class RWSClient {
             case "notification:list":
               this.eventHandler.emit("notification_list", payload.data as NotificationListData)
               break
+            case "notification:channel":
+              this.eventHandler.emit("notification_channel", payload.data as NotificationChannelPage)
+              break
             case "chat:resolve":
               this.eventHandler.emit("chat_resolve", payload.data as ChatRoom)
               break
@@ -334,15 +340,35 @@ export class RWSClient {
     this.eventHandler.off(event, listener)
   }
 
-  getNotifications(channels: string[], userUniqueCode: string): Promise<NotificationListData> {
+  getNotifications(channels: string[], userUniqueCode: string, limit?: number): Promise<NotificationListData> {
     const data: GetNotificationsRequest = {
       channels,
       origin: this.authManager.getOrigin(),
       user_unique_code: userUniqueCode,
       private: `${this.authManager.getOrigin()}:all:${userUniqueCode}`,
+      ...(limit ? { limit } : {}),
     }
 
     return this.request<NotificationListData>("notification:list", data)
+  }
+
+  /**
+   * Ambil data satu tab (platform + channel) dengan pagination.
+   * platform = NotificationPlatform.destination, channel = NotificationChannel.channel
+   */
+  getNotificationsByChannel(options: GetNotificationChannelOptions): Promise<NotificationChannelPage> {
+    const data: GetNotificationChannelRequest = {
+      channels: options.channels,
+      origin: this.authManager.getOrigin(),
+      user_unique_code: options.userUniqueCode,
+      private: `${this.authManager.getOrigin()}:all:${options.userUniqueCode}`,
+      platform: options.platform,
+      channel: options.channel,
+      page: options.page ?? 1,
+      ...(options.limit ? { limit: options.limit } : {}),
+    }
+
+    return this.request<NotificationChannelPage>("notification:channel", data)
   }
 
   resolveChat(req: ChatResolveRequest): Promise<ChatRoom> {

@@ -1,4 +1,4 @@
-import { RWSConfig, ConnectionState, NotificationListData, ChatRoom, ChatResolveRequest, ChatSendRequest, ChatDeleteRequest, ApiResponse, RWSEventName, RWSEventListener } from '../types';
+import { RWSConfig, ConnectionState, NotificationListData, NotificationChannelPage, ChatRoom, ChatResolveRequest, ChatSendRequest, ChatDeleteRequest, GetNotificationChannelOptions, ApiResponse, RWSEventName, RWSEventListener } from '../types';
 export declare class RWSClient {
     private socket;
     private config;
@@ -33,7 +33,12 @@ export declare class RWSClient {
     leaveAll(): void;
     on<E extends RWSEventName>(event: E, listener: RWSEventListener<E>): () => void;
     off<E extends RWSEventName>(event: E, listener: RWSEventListener<E>): void;
-    getNotifications(channels: string[], userUniqueCode: string): Promise<NotificationListData>;
+    getNotifications(channels: string[], userUniqueCode: string, limit?: number): Promise<NotificationListData>;
+    /**
+     * Ambil data satu tab (platform + channel) dengan pagination.
+     * platform = NotificationPlatform.destination, channel = NotificationChannel.channel
+     */
+    getNotificationsByChannel(options: GetNotificationChannelOptions): Promise<NotificationChannelPage>;
     resolveChat(req: ChatResolveRequest): Promise<ChatRoom>;
     sendChat(req: ChatSendRequest): Promise<ChatRoom>;
     deleteChat(req: ChatDeleteRequest): Promise<ChatRoom>;

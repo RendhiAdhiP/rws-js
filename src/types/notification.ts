@@ -83,6 +83,8 @@ export interface NotificationDateGroup {
 }
 
 export interface NotificationPlatform {
+  /** nama platform untuk request notification:channel, contoh: fe_regarmarket, fe_rfinance */
+  destination: string
   platform: string
   icon: string
   /** contoh: "terbaru 21.00", "terbaru 2 nov", "terbaru 2 nov 2025"; null jika belum ada notif */
@@ -90,6 +92,21 @@ export interface NotificationPlatform {
   total_notif: number
   total_unread: number
   channels: NotificationChannel[]
+  /** pagination halaman pertama tab "semua" */
+  page: number
+  limit: number
+  has_more: boolean
+  data: NotificationDateGroup[]
+}
+
+export interface NotificationChannelPage {
+  destination: string
+  platform: string
+  channel: string
+  page: number
+  limit: number
+  total: number
+  has_more: boolean
   data: NotificationDateGroup[]
 }
 
@@ -149,6 +166,25 @@ export interface GetNotificationsRequest {
   origin: string
   user_unique_code: string
   private: string
+  /** jumlah item halaman pertama per platform, default 10 (maks 50) */
+  limit?: number
+}
+
+export interface GetNotificationChannelRequest extends GetNotificationsRequest {
+  /** destination platform, contoh: fe_regarmarket, fe_regarworks, fe_rfinance */
+  platform: string
+  /** "semua" atau sub-channel (desain, pesanan, informasi, verifikasi, pengerjaan, revisi, pembayaran, pelunasan) */
+  channel: string
+  page?: number
+}
+
+export interface GetNotificationChannelOptions {
+  channels: string[]
+  userUniqueCode: string
+  platform: string
+  channel: string
+  page?: number
+  limit?: number
 }
 
 export interface ChatResolveRequest {
