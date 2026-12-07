@@ -109,8 +109,14 @@ export interface NotificationListData {
   data: NotificationPlatform[]
 }
 
-/** Response notification:channel: struktur sama dengan list, data hanya berisi platform yang diminta */
+/** Response data notification:channel: struktur sama dengan list, data hanya berisi platform yang diminta. */
 export type NotificationChannelPage = NotificationListData
+
+/** Payload lengkap yang dikirim server untuk notification:list. */
+export type NotificationListResponse = StandardPayload<NotificationListData>
+
+/** Payload lengkap yang dikirim server untuk notification:channel. */
+export type NotificationChannelResponse = StandardPayload<NotificationChannelPage>
 
 export interface ChatMeta {
   channel: string

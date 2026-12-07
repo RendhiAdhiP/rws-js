@@ -90,18 +90,12 @@ export interface NotificationPlatform {
     total_notif: number;
     total_unread: number;
     channels: NotificationChannel[];
-    /** pagination halaman pertama tab "semua" */
-    page: number;
-    limit: number;
-    has_more: boolean;
-    data: NotificationDateGroup[];
-}
-export interface NotificationChannelPage {
-    destination: string;
-    platform: string;
+    /** tab aktif: "semua" di notification:list, sesuai request di notification:channel */
     channel: string;
+    /** pagination tab aktif */
     page: number;
     limit: number;
+    /** total item di tab aktif */
     total: number;
     has_more: boolean;
     data: NotificationDateGroup[];
@@ -111,6 +105,12 @@ export interface NotificationListData {
     total_unread: number;
     data: NotificationPlatform[];
 }
+/** Response data notification:channel: struktur sama dengan list, data hanya berisi platform yang diminta. */
+export type NotificationChannelPage = NotificationListData;
+/** Payload lengkap yang dikirim server untuk notification:list. */
+export type NotificationListResponse = StandardPayload<NotificationListData>;
+/** Payload lengkap yang dikirim server untuk notification:channel. */
+export type NotificationChannelResponse = StandardPayload<NotificationChannelPage>;
 export interface ChatMeta {
     channel: string;
     topic_id: string;

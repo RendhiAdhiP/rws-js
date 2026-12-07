@@ -23,6 +23,8 @@ export type {
   NotificationListData,
   NotificationDateGroup,
   NotificationChannelPage,
+  NotificationListResponse,
+  NotificationChannelResponse,
   ChannelGroup,
   DateGroup,
   GetNotificationsOldResponse,
