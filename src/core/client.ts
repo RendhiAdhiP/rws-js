@@ -14,6 +14,9 @@ import type {
   GetNotificationChannelOptions,
   MarkReadRequest,
   MarkAllReadRequest,
+  MarkAllReadOptions,
+  NotificationSyncOptions,
+  NotificationSyncRequest,
   MarkDeleteRequest,
   ApiResponse,
   RWSEventName,
@@ -340,7 +343,19 @@ export class RWSClient {
     this.eventHandler.off(event, listener)
   }
 
+  /**
+   * Ringkasan semua platform (tab "semua", page 1).
+   * Default memakai event notification:channel tanpa platform.
+   */
   getNotifications(channels: string[], userUniqueCode: string, limit?: number): Promise<NotificationListData> {
+    return this.getNotificationsByChannel({ channels, userUniqueCode, limit })
+  }
+
+  /**
+   * @deprecated Memakai event lama notification:list. Gunakan getNotifications() / getNotificationsByChannel().
+   * Response sama persis dengan getNotifications().
+   */
+  getNotificationsList(channels: string[], userUniqueCode: string, limit?: number): Promise<NotificationListData> {
     const data: GetNotificationsRequest = {
       channels,
       origin: this.authManager.getOrigin(),
@@ -353,7 +368,9 @@ export class RWSClient {
   }
 
   /**
-   * Ambil data satu tab (platform + channel) dengan pagination.
+   * Event utama notifikasi (notification:channel).
+   * - tanpa platform  -> semua platform, tab "semua", page 1
+   * - dengan platform -> satu platform, tab (channel) + page yang diminta
    * platform = NotificationPlatform.destination, channel = NotificationChannel.channel
    */
   getNotificationsByChannel(options: GetNotificationChannelOptions): Promise<NotificationChannelPage> {
@@ -362,10 +379,11 @@ export class RWSClient {
       origin: this.authManager.getOrigin(),
       user_unique_code: options.userUniqueCode,
       private: `${this.authManager.getOrigin()}:all:${options.userUniqueCode}`,
-      platform: options.platform,
-      channel: options.channel,
-      page: options.page ?? 1,
+      ...(options.platform
+        ? { platform: options.platform, channel: options.channel ?? "semua", page: options.page ?? 1 }
+        : {}),
       ...(options.limit ? { limit: options.limit } : {}),
+      ...(options.readStatus && options.readStatus !== "all" ? { read_status: options.readStatus } : {}),
     }
 
     return this.request<NotificationChannelPage>("notification:channel", data)
@@ -383,25 +401,70 @@ export class RWSClient {
     return this.request<ChatRoom>("chat:delete", req)
   }
 
-  async markAsRead(notifId: string, userId: string, origin?: string): Promise<ApiResponse> {
+  /** sync opsional: lihat NotificationSyncOptions */
+  async markAsRead(notifId: string, userId: string, origin?: string, sync?: NotificationSyncOptions): Promise<ApiResponse> {
     return this.httpPost<ApiResponse>(
       `${this.getHttpBaseUrl()}/api/notification/${notifId}/read`,
-      { user_id: userId, origin: origin ?? this.authManager.getOrigin() } satisfies MarkReadRequest,
+      {
+        user_id: userId,
+        origin: origin ?? this.authManager.getOrigin(),
+        ...(sync ? { sync: this.toSyncRequest(sync) } : {}),
+      } satisfies MarkReadRequest,
     )
   }
 
-  async markAllAsRead(notifIds: string[], userId: string, origin?: string): Promise<ApiResponse> {
+  /**
+   * Tandai semua notif yang belum dibaca di platform/tab tertentu. BE yang mencari id-nya.
+   * - tanpa platform -> semua platform
+   * - dengan platform -> satu platform, channel (tab) default "semua"
+   */
+  async markAllAsRead(options: MarkAllReadOptions): Promise<ApiResponse>
+  /** @deprecated kirim id satu per satu. Gunakan markAllAsRead({ channels, userUniqueCode, platform, channel }) */
+  async markAllAsRead(notifIds: string[], userId: string, origin?: string): Promise<ApiResponse>
+  async markAllAsRead(arg: MarkAllReadOptions | string[], userId?: string, origin?: string): Promise<ApiResponse> {
+    const url = `${this.getHttpBaseUrl()}/api/notification/read-all`
+
+    if (Array.isArray(arg)) {
+      return this.httpPost<ApiResponse>(
+        url,
+        { user_id: userId as string, notif_ids: arg, origin: origin ?? this.authManager.getOrigin() } satisfies MarkAllReadRequest,
+      )
+    }
+
     return this.httpPost<ApiResponse>(
-      `${this.getHttpBaseUrl()}/api/notification/read-all`,
-      { user_id: userId, notif_ids: notifIds, origin: origin ?? this.authManager.getOrigin() } satisfies MarkAllReadRequest,
+      url,
+      {
+        user_id: arg.userUniqueCode,
+        origin: arg.origin ?? this.authManager.getOrigin(),
+        channels: arg.channels,
+        ...(arg.platform ? { platform: arg.platform, channel: arg.channel ?? "semua" } : {}),
+        ...(arg.sync ? { sync: this.toSyncRequest(arg.sync) } : {}),
+      } satisfies MarkAllReadRequest,
     )
   }
 
-  async markAsDelete(notifId: string, userId: string, origin?: string): Promise<ApiResponse> {
+  /** sync opsional: lihat NotificationSyncOptions */
+  async markAsDelete(notifId: string, userId: string, origin?: string, sync?: NotificationSyncOptions): Promise<ApiResponse> {
     return this.httpPost<ApiResponse>(
       `${this.getHttpBaseUrl()}/api/notification/mark-as-delete/${notifId}`,
-      { user_id: userId, origin: origin ?? this.authManager.getOrigin() } satisfies MarkDeleteRequest,
+      {
+        user_id: userId,
+        origin: origin ?? this.authManager.getOrigin(),
+        ...(sync ? { sync: this.toSyncRequest(sync) } : {}),
+      } satisfies MarkDeleteRequest,
     )
+  }
+
+  private toSyncRequest(sync: NotificationSyncOptions): NotificationSyncRequest {
+    return {
+      request_id: sync.requestId ?? `sync_${Date.now()}_${++requestIdCounter}`,
+      ...(sync.channels ? { channels: sync.channels } : {}),
+      ...(sync.platform
+        ? { platform: sync.platform, channel: sync.channel ?? "semua", page: sync.page ?? 1 }
+        : {}),
+      ...(sync.limit ? { limit: sync.limit } : {}),
+      ...(sync.readStatus && sync.readStatus !== "all" ? { read_status: sync.readStatus } : {}),
+    }
   }
 
   private getHttpBaseUrl(): string {

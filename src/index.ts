@@ -24,6 +24,7 @@ export type {
   NotificationChannel,
   NotificationListData,
   NotificationDateGroup,
+  NotificationReadStatus,
   NotificationChannelPage,
   ChannelGroup,
   DateGroup,
@@ -42,6 +43,9 @@ export type {
   RoomLeaveRequest,
   MarkReadRequest,
   MarkAllReadRequest,
+  MarkAllReadOptions,
+  NotificationSyncOptions,
+  NotificationSyncRequest,
   MarkDeleteRequest,
   ApiResponse,
 } from "./types"

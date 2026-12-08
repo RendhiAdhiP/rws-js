@@ -66,8 +66,12 @@ export interface NotificationItem {
     /** Daftar URL gambar, array kosong jika tidak ada */
     thumbnail: string[];
     is_urgent: boolean;
-    /** Hanya ada di notification:list. null = hanya tampil di tab "semua" */
+    /** Tab (mapping) di list/channel & notification:new. null = hanya tampil di tab "semua" */
     channel?: string | null;
+    /** Hanya di notification:new: destination platform (= NotificationPlatform.destination) */
+    destination?: string;
+    /** Hanya di notification:new: label platform, mis. "RFinance" */
+    platform?: string;
 }
 export interface NotificationChannel {
     /** "semua" atau sub-channel platform (desain, pesanan, informasi, verifikasi, pengerjaan, revisi, pembayaran, pelunasan) */
@@ -92,6 +96,8 @@ export interface NotificationPlatform {
     channels: NotificationChannel[];
     /** tab aktif: "semua" di notification:list, sesuai request di notification:channel */
     channel: string;
+    /** filter status baca data tab aktif (count/badge tidak terpengaruh) */
+    read_status: NotificationReadStatus;
     /** pagination tab aktif */
     page: number;
     limit: number;
@@ -161,19 +167,26 @@ export interface GetNotificationsRequest {
     limit?: number;
 }
 export interface GetNotificationChannelRequest extends GetNotificationsRequest {
-    /** destination platform, contoh: fe_regarmarket, fe_regarworks, fe_rfinance */
-    platform: string;
+    /** destination platform, contoh: fe_regarmarket, fe_regarworks, fe_rfinance. Kosong = semua platform (tab "semua", page 1) */
+    platform?: string;
     /** "semua" atau sub-channel (desain, pesanan, informasi, verifikasi, pengerjaan, revisi, pembayaran, pelunasan) */
-    channel: string;
+    channel?: string;
     page?: number;
+    /** default "all" */
+    read_status?: NotificationReadStatus;
 }
+export type NotificationReadStatus = "all" | "read" | "unread";
 export interface GetNotificationChannelOptions {
     channels: string[];
     userUniqueCode: string;
-    platform: string;
-    channel: string;
+    /** kosong = semua platform (tab "semua", page 1) */
+    platform?: string;
+    /** default "semua" (hanya dipakai jika platform diisi) */
+    channel?: string;
     page?: number;
     limit?: number;
+    /** filter data: "all" (default) | "read" | "unread" */
+    readStatus?: NotificationReadStatus;
 }
 export interface ChatResolveRequest {
     chat: {
@@ -212,18 +225,67 @@ export interface RoomJoinRequest {
 export interface RoomLeaveRequest {
     room: string;
 }
+/**
+ * Opsional di markAsRead / markAllAsRead / markAsDelete.
+ * Jika diisi, setelah aksi BE mengirim data terbaru lewat event notification:channel
+ * (listener SDK: "notification_channel") ke room private user -> tidak perlu fetch ulang.
+ * Response sync punya meta.source = "read" | "read-all" | "delete".
+ */
+export interface NotificationSyncOptions {
+    /** channel mentah; wajib untuk markAsRead / markAsDelete, di markAllAsRead default ikut channels-nya */
+    channels?: string[];
+    /** tab yang sedang dibuka; kosong = ringkasan semua platform */
+    platform?: string;
+    channel?: string;
+    page?: number;
+    limit?: number;
+    readStatus?: NotificationReadStatus;
+    /** untuk mencocokkan response (meta.request_id) */
+    requestId?: string;
+}
+export interface NotificationSyncRequest {
+    request_id?: string;
+    channels?: string[];
+    platform?: string;
+    channel?: string;
+    page?: number;
+    limit?: number;
+    read_status?: NotificationReadStatus;
+}
 export interface MarkReadRequest {
     user_id: string;
     origin: string;
+    sync?: NotificationSyncRequest;
 }
 export interface MarkAllReadRequest {
     user_id: string;
-    notif_ids: string[];
+    /** @deprecated cara lama: kirim id satu per satu. Gunakan channels + platform + channel */
+    notif_ids?: string[];
     origin: string;
+    /** channel mentah (sama dengan saat get notif) */
+    channels?: string[];
+    /** NotificationPlatform.destination; kosong = semua platform */
+    platform?: string;
+    /** tab mapping, default "semua" */
+    channel?: string;
+    sync?: NotificationSyncRequest;
+}
+export interface MarkAllReadOptions {
+    /** channel mentah (sama dengan yang dikirim ke getNotifications) */
+    channels: string[];
+    userUniqueCode: string;
+    /** NotificationPlatform.destination; kosong = semua platform */
+    platform?: string;
+    /** NotificationChannel.channel; default "semua" (hanya dipakai jika platform diisi) */
+    channel?: string;
+    origin?: string;
+    /** opsional: broadcast data terbaru via notification:channel setelah read-all */
+    sync?: NotificationSyncOptions;
 }
 export interface MarkDeleteRequest {
     user_id: string;
     origin: string;
+    sync?: NotificationSyncRequest;
 }
 export interface ApiResponse {
     status: "success" | "fail" | "error";

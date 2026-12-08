@@ -416,7 +416,18 @@ class RWSClient {
   off(event, listener) {
     this.eventHandler.off(event, listener);
   }
+  /**
+   * Ringkasan semua platform (tab "semua", page 1).
+   * Default memakai event notification:channel tanpa platform.
+   */
   getNotifications(channels, userUniqueCode, limit) {
+    return this.getNotificationsByChannel({ channels, userUniqueCode, limit });
+  }
+  /**
+   * @deprecated Memakai event lama notification:list. Gunakan getNotifications() / getNotificationsByChannel().
+   * Response sama persis dengan getNotifications().
+   */
+  getNotificationsList(channels, userUniqueCode, limit) {
     const data = {
       channels,
       origin: this.authManager.getOrigin(),
@@ -427,7 +438,9 @@ class RWSClient {
     return this.request("notification:list", data);
   }
   /**
-   * Ambil data satu tab (platform + channel) dengan pagination.
+   * Event utama notifikasi (notification:channel).
+   * - tanpa platform  -> semua platform, tab "semua", page 1
+   * - dengan platform -> satu platform, tab (channel) + page yang diminta
    * platform = NotificationPlatform.destination, channel = NotificationChannel.channel
    */
   getNotificationsByChannel(options) {
@@ -436,10 +449,9 @@ class RWSClient {
       origin: this.authManager.getOrigin(),
       user_unique_code: options.userUniqueCode,
       private: `${this.authManager.getOrigin()}:all:${options.userUniqueCode}`,
-      platform: options.platform,
-      channel: options.channel,
-      page: options.page ?? 1,
-      ...options.limit ? { limit: options.limit } : {}
+      ...options.platform ? { platform: options.platform, channel: options.channel ?? "semua", page: options.page ?? 1 } : {},
+      ...options.limit ? { limit: options.limit } : {},
+      ...options.readStatus && options.readStatus !== "all" ? { read_status: options.readStatus } : {}
     };
     return this.request("notification:channel", data);
   }
@@ -452,23 +464,55 @@ class RWSClient {
   deleteChat(req) {
     return this.request("chat:delete", req);
   }
-  async markAsRead(notifId, userId, origin) {
+  /** sync opsional: lihat NotificationSyncOptions */
+  async markAsRead(notifId, userId, origin, sync) {
     return this.httpPost(
       `${this.getHttpBaseUrl()}/api/notification/${notifId}/read`,
-      { user_id: userId, origin: origin ?? this.authManager.getOrigin() }
+      {
+        user_id: userId,
+        origin: origin ?? this.authManager.getOrigin(),
+        ...sync ? { sync: this.toSyncRequest(sync) } : {}
+      }
     );
   }
-  async markAllAsRead(notifIds, userId, origin) {
+  async markAllAsRead(arg, userId, origin) {
+    const url = `${this.getHttpBaseUrl()}/api/notification/read-all`;
+    if (Array.isArray(arg)) {
+      return this.httpPost(
+        url,
+        { user_id: userId, notif_ids: arg, origin: origin ?? this.authManager.getOrigin() }
+      );
+    }
     return this.httpPost(
-      `${this.getHttpBaseUrl()}/api/notification/read-all`,
-      { user_id: userId, notif_ids: notifIds, origin: origin ?? this.authManager.getOrigin() }
+      url,
+      {
+        user_id: arg.userUniqueCode,
+        origin: arg.origin ?? this.authManager.getOrigin(),
+        channels: arg.channels,
+        ...arg.platform ? { platform: arg.platform, channel: arg.channel ?? "semua" } : {},
+        ...arg.sync ? { sync: this.toSyncRequest(arg.sync) } : {}
+      }
     );
   }
-  async markAsDelete(notifId, userId, origin) {
+  /** sync opsional: lihat NotificationSyncOptions */
+  async markAsDelete(notifId, userId, origin, sync) {
     return this.httpPost(
       `${this.getHttpBaseUrl()}/api/notification/mark-as-delete/${notifId}`,
-      { user_id: userId, origin: origin ?? this.authManager.getOrigin() }
+      {
+        user_id: userId,
+        origin: origin ?? this.authManager.getOrigin(),
+        ...sync ? { sync: this.toSyncRequest(sync) } : {}
+      }
     );
+  }
+  toSyncRequest(sync) {
+    return {
+      request_id: sync.requestId ?? `sync_${Date.now()}_${++requestIdCounter}`,
+      ...sync.channels ? { channels: sync.channels } : {},
+      ...sync.platform ? { platform: sync.platform, channel: sync.channel ?? "semua", page: sync.page ?? 1 } : {},
+      ...sync.limit ? { limit: sync.limit } : {},
+      ...sync.readStatus && sync.readStatus !== "all" ? { read_status: sync.readStatus } : {}
+    };
   }
   getHttpBaseUrl() {
     return this.config.serverUrl.replace(/\/+$/, "");
